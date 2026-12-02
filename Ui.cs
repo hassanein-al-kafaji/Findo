@@ -309,6 +309,46 @@ namespace Findo
         }
     }
 
+    // فقرة تُقاس وتُرسم بالطريقة نفسها، فلا تنكسر الكلمة العربية في وسطها كما يحدث مع Label
+    class Para : Control
+    {
+        readonly Color bg; readonly bool rtl; readonly int maxW;
+        readonly System.Collections.Generic.List<string> lines = new System.Collections.Generic.List<string>();
+        int lineH;
+        // لفّ ويندوز (WordBreak) يكسر الكلمة العربية أحياناً من وسطها، فنلفّ نحن عند المسافات ونرسم كل سطر وحده
+        TextFormatFlags Flags { get { return TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | (rtl ? TextFormatFlags.Right | TextFormatFlags.RightToLeft : TextFormatFlags.Left); } }
+
+        public Para(string text, Font font, Color fore, Color back, int width, bool rtl)
+        {
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
+            Font = font; ForeColor = fore; bg = back; this.rtl = rtl; maxW = width;
+            SetText(text);
+        }
+
+        public void SetText(string s)
+        {
+            Text = s; lines.Clear();
+            lineH = TextRenderer.MeasureText("Ag", Font, Size.Empty, Flags).Height + 3;
+            string cur = "";
+            foreach (var word in s.Split(' '))
+            {
+                string next = cur.Length == 0 ? word : cur + " " + word;
+                if (cur.Length > 0 && TextRenderer.MeasureText(next, Font, Size.Empty, Flags).Width > maxW) { lines.Add(cur); cur = word; }
+                else cur = next;
+            }
+            lines.Add(cur);
+            Size = new Size(maxW, lines.Count * lineH + 3); // +3: نقاط الحروف تحت السطر الأخير
+            Invalidate();
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            e.Graphics.Clear(bg);
+            for (int i = 0; i < lines.Count; i++)
+                TextRenderer.DrawText(e.Graphics, lines[i], Font, new Rectangle(0, i * lineH, Width, lineH + 3), ForeColor, Flags);
+        }
+    }
+
     // قوائم الزر الأيمن بنفس ألوان البرنامج
     class MenuRenderer : ToolStripProfessionalRenderer
     {
@@ -522,7 +562,6 @@ namespace Findo
             liveTimer.Tick += delegate { ApplyLiveChanges(); };
             liveTimer.Start();
             updateTimer.Tick += delegate { CheckUpdate(); }; // البرنامج يبقى يعمل بجانب الساعة أياماً، فنسأل كل 6 ساعات
-            if (ShotPath == null && Updater.Repo != "") { updateTimer.Start(); BeginInvoke(new Action(CheckUpdate)); }
 
             SetView(S.View);
             ApplySortUi();
@@ -1339,6 +1378,8 @@ namespace Findo
         {
             base.OnHandleCreated(e);
             SetDarkChrome(T.Dark);
+            // هنا لا في البناء: BeginInvoke قبل وجود النافذة يُسقط البرنامج. وهذا يعمل أيضاً عند البدء مخفياً بجانب الساعة
+            if (ShotPath == null && Updater.Repo != "" && !updateTimer.Enabled) { updateTimer.Start(); CheckUpdate(); }
             if (ShotPath != null && ShotAction != "hotkey") return;
             // Ctrl+Space، وإن كان مأخوذاً من برنامج آخر فـ Ctrl+Alt+Space
             const uint CTRL = 0x2, ALT = 0x1, NOREPEAT = 0x4000, SPACE = 0x20;

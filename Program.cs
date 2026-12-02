@@ -210,6 +210,7 @@ namespace Findo
         {
             if (args.Length >= 2 && args[0] == "--selftest") return SelfTest(args[1]);
             bool shot = args.Length >= 2 && args[0] == "--shot";
+            if (args.Length >= 1 && args[0] == "--uninstall") return Uninstall();
             // نسخة واحدة: إذا كان البرنامج مفتوحاً نُظهره بدل فتح نسخة ثانية
             bool first;
             mutex = new Mutex(true, "Findo.SingleInstance." + Environment.UserName, out first);
@@ -256,6 +257,24 @@ namespace Findo
         }
 
         static Mutex mutex;
+
+        // من «التطبيقات المثبّتة» في إعدادات ويندوز: تأكيد ثم إزالة كاملة
+        static int Uninstall()
+        {
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            var s = Settings.Load();
+            L.En = s.Lang == "en";
+            var th = s.Theme == "light" ? Theme.LightTheme : Theme.DarkTheme;
+            Ui.Th = () => th;
+            using (var dlg = new ConfirmDialog(L.T("un_title"), L.T("un_head"), L.T("un_body"), L.T("un_ok")) { StartPosition = FormStartPosition.CenterScreen })
+                if (dlg.ShowDialog() != DialogResult.OK) return 1;
+            Install.Uninstall();
+            Install.RemoveDirAfterExit();
+            MessageBox.Show(L.T("un_done"), L.T("un_title"), MessageBoxButtons.OK, MessageBoxIcon.Information, MessageBoxDefaultButton.Button1,
+                L.En ? 0 : MessageBoxOptions.RtlReading | MessageBoxOptions.RightAlign);
+            return 0;
+        }
 
         public static void ReleaseInstance()
         {

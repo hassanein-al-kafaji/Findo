@@ -53,7 +53,7 @@ namespace Findo
         {
             Resizable = false;
             AddRow(new Label { Text = head, Font = Ui.Heading, AutoSize = true, Margin = new Padding(0, 0, 0, 8) }, false);
-            var b = Ui.Muted(body, Ui.Body); b.MaximumSize = new Size(410, 0);
+            var b = new Para(body, Ui.Body, T.Muted, T.Bg, 410, !L.En); // Label يكسر الكلمة العربية من وسطها
             AddRow(b, false);
             AddRow(new Panel { BackColor = T.Bg }, true);
             var ok = AddButton(okText, true, delegate { DialogResult = DialogResult.OK; });
