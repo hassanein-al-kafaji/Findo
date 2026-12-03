@@ -15,6 +15,8 @@ namespace Findo
         public static readonly string Repo = "hassanein-al-kafaji/Findo";
 
         public static Version Current { get { return Assembly.GetExecutingAssembly().GetName().Version; } }
+        // الرقم كما يراه المستخدم: 1.1 أو 2.3 (وللإصلاح الصغير 1.1.1 إن وُجد). ويندوز يحتاج داخلياً 4 أجزاء 1.1.0.0
+        public static string Show(Version v) { return v.ToString(v.Revision > 0 ? 4 : v.Build > 0 ? 3 : 2); }
 
         // "v1.2" → 1.2.0.0 (بلا أجزاء ناقصة حتى تصح المقارنة)
         public static Version ParseTag(string tag)
@@ -45,7 +47,7 @@ namespace Findo
                 var url = Regex.Match(json, "\"browser_download_url\"\\s*:\\s*\"([^\"]+/Findo\\.exe)\"").Groups[1].Value;
                 var v = ParseTag(tag);
                 if (v == null || url == "" || v <= Current) return null;
-                return new[] { v.ToString(v.Revision > 0 ? 4 : 3), url };
+                return new[] { Show(v), url };
             }
             catch (Exception) { return null; }
         }

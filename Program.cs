@@ -12,8 +12,10 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32.SafeHandles;
 
-// رقم الإصدار: ارفعه قبل نشر كل إصدار جديد على GitHub (والوسم v1.0.1 مثلاً يطابقه)
+// رقم الإصدار بجزأين (1.1 ثم 1.2 ...): ارفعه قبل نشر كل إصدار جديد على GitHub، والوسم v1.2 مثلاً يطابقه.
+// ويندوز يطلب 4 أجزاء هنا؛ الظاهر للمستخدم (المثبّت، الإعدادات، «إصدار المنتج» في الخصائص) هو 1.1
 [assembly: System.Reflection.AssemblyVersion("1.1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.1")]
 
 namespace Findo
 {
@@ -398,6 +400,7 @@ namespace Findo
                 check("live folder with content", d.Apply(WatcherChangeTypes.Created, moved, null) && names(Searcher.Search(all, "deep", null, false, -1, no)) == "deep.psd");
                 Directory.Delete(moved, true);
                 check("live delete folder", d.Apply(WatcherChangeTypes.Deleted, moved, null) && Searcher.Search(all, "deep", null, false, -1, no).Count == 0);
+                check("version shown", Updater.Show(new Version(1, 1, 0, 0)) == "1.1" && Updater.Show(new Version(2, 3, 1, 0)) == "2.3.1" && Updater.Show(Updater.ParseTag("v1.2")) == "1.2");
                 check("update tag newer", Updater.ParseTag("v1.0.1") > new Version(1, 0, 0, 0) && Updater.ParseTag("1.1") > Updater.ParseTag("v1.0.9"));
                 check("update tag same", Updater.ParseTag("v1.0") == new Version(1, 0, 0, 0) && Updater.ParseTag("abc") == null);
                 check("date format", Searcher.FormatDate(new DateTime(2026, 1, 2, 3, 4, 0, DateTimeKind.Local).ToFileTimeUtc()) == "2026/01/02  03:04");

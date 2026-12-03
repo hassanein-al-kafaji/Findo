@@ -44,7 +44,7 @@ namespace Findo
         readonly Panel content;
         readonly Chip back, next, cancel, lang;
         readonly string[] shot; // للاختبار: --shot ملف الصفحة اللغة الوضع
-        static readonly string Version = Updater.Current.ToString(3);
+        static readonly string Version = Updater.Show(Updater.Current);
 
         static string X(string ar, string en) { return L.En ? en : ar; }
         bool Rtl { get { return !L.En; } }
