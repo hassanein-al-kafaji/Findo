@@ -41,7 +41,8 @@ namespace Findo
                 string json;
                 using (var wc = Client()) json = wc.DownloadString("https://api.github.com/repos/" + Repo + "/releases/latest");
                 var tag = Regex.Match(json, "\"tag_name\"\\s*:\\s*\"([^\"]+)\"").Groups[1].Value;
-                var url = Regex.Match(json, "\"browser_download_url\"\\s*:\\s*\"([^\"]+\\.exe)\"").Groups[1].Value;
+                // بالاسم: الإصدار فيه المثبّت أيضاً، ولا نريد أن يحلّ مكان البرنامج
+                var url = Regex.Match(json, "\"browser_download_url\"\\s*:\\s*\"([^\"]+/Findo\\.exe)\"").Groups[1].Value;
                 var v = ParseTag(tag);
                 if (v == null || url == "" || v <= Current) return null;
                 return new[] { v.ToString(v.Revision > 0 ? 4 : 3), url };
