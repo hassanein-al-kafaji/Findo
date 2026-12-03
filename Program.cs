@@ -339,6 +339,22 @@ namespace Findo
                 check("paths keep order", names2(Searcher.FromPaths(all, favs, "", null, false, 0)) == "a10.txt,song.mp3");
                 check("multi filter", MainForm.ToggleFilter("all", "image") == "image" && MainForm.ToggleFilter("image", "c:dwg,dxf") == "image;c:dwg,dxf"
                     && MainForm.ToggleFilter("image;video", "image") == "video" && MainForm.ToggleFilter("video", "video") == "all" && MainForm.ToggleFilter("image;video", "folders") == "folders");
+                using (var rvT = new ResultsView()) // التحديد المتعدد يبقى على الملفات نفسها بعد تحديث القائمة
+                {
+                    var hits = Searcher.Search(all, "", null, false, -1, no);
+                    rvT.SetItems(hits, false); rvT.SelectAll();
+                    bool allOk = hits.Count > 2 && rvT.SelectedPaths().Count == hits.Count;
+                    rvT.SelectedIndex = 1; var one = rvT.SelectedPaths();
+                    var rev = new List<Hit>(hits); rev.Reverse(); rvT.SetItems(rev, true);
+                    check("multi select", allOk && one.Count == 1 && rvT.SelectedPaths().SequenceEqual(one) && rvT.SelectedIndex == hits.Count - 2);
+                }
+                {
+                    string cp = MainForm.CopyName(Path.Combine(dir, "notes.txt"), false);
+                    File.WriteAllText(cp, "x");
+                    check("copy name", Path.GetFileName(cp) == "notes - نسخة.txt" && Path.GetFileName(MainForm.CopyName(Path.Combine(dir, "notes.txt"), false)) == "notes - نسخة (2).txt"
+                        && Path.GetFileName(MainForm.CopyName(Path.Combine(dir, "Music"), true)) == "Music - نسخة");
+                    File.Delete(cp);
+                }
                 check("paths filtered", names2(Searcher.FromPaths(all, favs, "song", new[] { ".mp3" }, false, 0)) == "song.mp3");
                 File.WriteAllText(Path.Combine(dir, "Music", "notes.txt"), "y"); // نفس اسم وحجم notes.txt في الجذر
                 d.Build(false);

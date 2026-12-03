@@ -96,6 +96,45 @@ namespace Findo
         }
 
         public Color Dot { get { return dot; } set { dot = value; Measure(); } }
+
+        // أيقونة ↻ مرسومة لا حرفاً، فتدور حول مركزها بلا اهتزاز. Done يُظهر علامة ✓ مكانها
+        bool refreshIcon, done; float angle; System.Windows.Forms.Timer spin;
+        public bool RefreshIcon { get { return refreshIcon; } set { refreshIcon = value; Measure(); } }
+        public bool Done { set { done = value; Invalidate(); } }
+        public bool Spinning
+        {
+            set
+            {
+                if (!value || !SystemInformation.UIEffectsEnabled) { if (spin != null) spin.Stop(); angle = 0; Invalidate(); return; } // من أطفأ الحركة في ويندوز لا تدور له
+                if (spin == null) { spin = new System.Windows.Forms.Timer { Interval = 30 }; spin.Tick += delegate { angle = (angle + 12) % 360; Invalidate(); }; }
+                spin.Start();
+            }
+        }
+        protected override void Dispose(bool disposing) { if (disposing && spin != null) spin.Dispose(); base.Dispose(disposing); }
+        bool HasMark { get { return !dot.IsEmpty || refreshIcon; } }
+
+        void DrawRefreshIcon(Graphics g, float cx, float cy, Color c)
+        {
+            if (done)
+            {
+                using (var pen = new Pen(ColorTranslator.FromHtml("#2E9E5B"), 2.2f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+                    g.DrawLines(pen, new[] { new PointF(cx - 5, cy), new PointF(cx - 1.5f, cy + 3.5f), new PointF(cx + 5, cy - 4) });
+                return;
+            }
+            var st = g.Save();
+            g.TranslateTransform(cx, cy); g.RotateTransform(angle);
+            const float rad = 5.5f;
+            using (var pen = new Pen(c, 2f) { StartCap = LineCap.Round })
+                g.DrawArc(pen, -rad, -rad, rad * 2, rad * 2, 0, 290);
+            // رأس السهم عند نهاية القوس (290°)، يشير مع اتجاه الدوران
+            double a = 290 * Math.PI / 180;
+            float ex = (float)(rad * Math.Cos(a)), ey = (float)(rad * Math.Sin(a));
+            float tx = (float)-Math.Sin(a), ty = (float)Math.Cos(a); // اتجاه المماس
+            float nx = (float)Math.Cos(a), ny = (float)Math.Sin(a);
+            using (var b = new SolidBrush(c))
+                g.FillPolygon(b, new[] { new PointF(ex + tx * 4, ey + ty * 4), new PointF(ex + nx * 3.5f, ey + ny * 3.5f), new PointF(ex - nx * 3.5f, ey - ny * 3.5f) });
+            g.Restore(st);
+        }
         public bool Selected { get { return sel; } set { sel = value; AccessibleDescription = value ? "selected" : ""; Invalidate(); } }
 
         // عرض محجوز لأطول نص سيظهر في الزر (مثل «الحجم ↓»)، فلا يتغيّر عرضه ولا تتحرك الأزرار المجاورة
@@ -106,7 +145,7 @@ namespace Findo
         {
             var t = TextRenderer.MeasureText(Text ?? "", Font);
             if (!string.IsNullOrEmpty(reserve)) t.Width = Math.Max(t.Width, TextRenderer.MeasureText(reserve, Font).Width);
-            NaturalWidth = t.Width + 32 + (dot.IsEmpty ? 0 : 17);
+            NaturalWidth = t.Width + 32 + (HasMark ? 17 : 0);
             if (Parent is ChipGrid) Parent.PerformLayout();
             else Size = new Size(NaturalWidth, Ui.ChipH);
             Invalidate();
@@ -145,10 +184,11 @@ namespace Findo
             Color fg = !Enabled ? T.Muted : sel ? Ui.On(fill) : T.Text;
             bool rtl = RightToLeft == RightToLeft.Yes;
             int tw = TextRenderer.MeasureText(Text ?? "", Font).Width;
-            int dotW = dot.IsEmpty ? 0 : 17;
+            int dotW = HasMark ? 17 : 0;
             int left = Math.Max(8, (Width - tw - dotW) / 2);
             int textX = rtl ? left : left + dotW;
-            if (!dot.IsEmpty)
+            if (refreshIcon) DrawRefreshIcon(g, (rtl ? left + tw + 8 : left) + 4.5f, Height / 2f, spin != null && spin.Enabled ? T.Accent : fg);
+            else if (!dot.IsEmpty)
             {
                 const int d = 9;
                 int dx = rtl ? left + tw + 8 : left;
@@ -489,7 +529,7 @@ namespace Findo
             langChip.Click += delegate { S.Lang = L.En ? "ar" : "en"; ApplyLanguage(); };
             themeChip = new Chip("", Ui.Strong) { Margin = new Padding(8, 9, 0, 9) };
             themeChip.Click += delegate { S.Theme = T.Dark ? "light" : "dark"; T = S.Theme == "light" ? Theme.LightTheme : Theme.DarkTheme; ApplyTheme(); };
-            refreshChip = new Chip("", Ui.Strong) { Margin = new Padding(8, 9, 0, 9) };
+            refreshChip = new Chip("", Ui.Strong) { Margin = new Padding(8, 9, 0, 9), RefreshIcon = true };
             refreshChip.Click += delegate { RefreshAll(); };
             updateChip = new Chip("", Ui.Strong) { Margin = new Padding(8, 9, 0, 9), Visible = false, Dot = ColorTranslator.FromHtml("#2E9E5B") };
             updateChip.Click += delegate { InstallUpdate(); };
@@ -548,7 +588,12 @@ namespace Findo
             rv.OpenItem += delegate { OpenSelected((ModifierKeys & Keys.Control) != 0); }; // Ctrl: يفتح مكان الملف
             rv.SortClicked += SetSort;
             rv.MouseUp += (s, e) => { if (e.Button == MouseButtons.Right) ShowItemMenu(Cursor.Position); };
-            rv.KeyDown += (s, e) => { if (e.KeyCode == Keys.Apps || (e.KeyCode == Keys.F10 && e.Shift)) ShowItemMenu(rv.PointToScreen(new Point(rv.Width / 2, rv.Height / 3))); };
+            rv.KeyDown += (s, e) =>
+            {
+                if (e.KeyCode == Keys.Apps || (e.KeyCode == Keys.F10 && e.Shift)) ShowItemMenu(rv.PointToScreen(new Point(rv.Width / 2, rv.Height / 3)));
+                else if (e.Control && e.KeyCode == Keys.C) { CopyFiles(rv.SelectedPaths()); e.Handled = true; }
+                else if (e.Control && e.KeyCode == Keys.V) { PasteInto(SelectedPath()); e.Handled = true; }
+            };
             rv.ScrollBar.HandleCreated += delegate { SetDarkChrome(T.Dark); };
             emptyLabel = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Segoe UI", 12f), Visible = false };
             host.Controls.Add(rv); host.Controls.Add(emptyLabel); emptyLabel.BringToFront();
@@ -612,8 +657,10 @@ namespace Findo
             {
                 act.Stop();
                 if (ShotAction == "ext") BeginInvoke(new Action(() => AddCustomExt(null, EventArgs.Empty)));
-                else if (ShotAction == "hotkey") { WindowState = FormWindowState.Minimized; var k = new System.Windows.Forms.Timer { Interval = 700 }; k.Tick += delegate { k.Stop(); SendKeys.SendWait("^ "); }; k.Start(); }
+                else if (ShotAction == "hotkey") { WindowState = FormWindowState.Minimized; var k = new System.Windows.Forms.Timer { Interval = 700 }; k.Tick += delegate { k.Stop(); SendKeys.SendWait("^%f"); }; k.Start(); }
                 else if (ShotAction == "refresh") RefreshAll();
+                else if (ShotAction == "spin") { refreshing++; UpdateRefreshUi(); }
+                else if (ShotAction == "update") { update = new[] { "1.2.0", "" }; UpdateUpdateUi(); }
                 else if (ShotAction == "dups") { listMode = "dups"; BuildListRow(); RunSearch(); }
                 else if (ShotAction == "tip") rv.SimulateHover(new Point(160, 52));
                 else if (ShotAction == "del" && S.CustomExts.Count > 0) BeginInvoke(new Action(() => DeleteCustom("c:" + S.CustomExts[0])));
@@ -941,10 +988,11 @@ namespace Findo
             var c = new Chip(text, Ui.Strong) { Tag = key, Dot = dot, Fill = fill, Selected = HasFilter(S.Filter, key) };
             c.Click += delegate
             {
-                S.Filter = ToggleFilter(S.Filter, key);
+                S.Filter = (ModifierKeys & Keys.Control) != 0 ? ToggleFilter(S.Filter, key) : key; // نقرة عادية: نوع واحد. Ctrl+نقرة: يضاف إلى المختار
                 foreach (Control o in whatRow.Controls) { var oc = o as Chip; if (oc != null && oc.Tag is string) oc.Selected = HasFilter(S.Filter, (string)oc.Tag); }
                 RunSearch();
             };
+            if (key != "all" && key != "folders") tips.SetToolTip(c, L.T("multiTip"));
             return c;
         }
 
@@ -1249,8 +1297,11 @@ namespace Findo
 
         void UpdateRefreshUi()
         {
+            refreshChip.ReserveText = L.T("refreshing"); // أطول النصوص الثلاثة: لا يتغيّر عرض الزر
             refreshChip.Text = L.T(refreshing > 0 ? "refreshing" : refreshedFlash ? "refreshed" : "refresh");
             refreshChip.Enabled = refreshing == 0 && !refreshedFlash;
+            refreshChip.Spinning = refreshing > 0;
+            refreshChip.Done = refreshing == 0 && refreshedFlash;
             UpdateStatus();
         }
 
@@ -1269,6 +1320,60 @@ namespace Findo
             return mi;
         }
 
+        // نسخ الملفات نفسها: تُلصق في المستكشف أو في أي مجلد
+        void CopyFiles(List<string> paths)
+        {
+            if (paths.Count == 0) return;
+            var sc = new StringCollection(); sc.AddRange(paths.ToArray());
+            try { Clipboard.SetFileDropList(sc); } catch (Exception) { } // الحافظة مشغولة ببرنامج آخر لحظتها
+        }
+
+        // أول اسم غير مأخوذ: «تقرير - نسخة.docx» ثم «تقرير - نسخة (2).docx»
+        public static string CopyName(string path, bool dir)
+        {
+            string folder = Path.GetDirectoryName(path), ext = dir ? "" : Path.GetExtension(path);
+            string stem = dir ? Path.GetFileName(path) : Path.GetFileNameWithoutExtension(path);
+            for (int n = 1; ; n++)
+            {
+                string p = Path.Combine(folder, stem + " - " + L.T("copyWord") + (n > 1 ? " (" + n + ")" : "") + ext);
+                if (!File.Exists(p) && !Directory.Exists(p)) return p;
+            }
+        }
+
+        static bool CanPaste(string dest) { try { return dest != null && Directory.Exists(dest) && Clipboard.ContainsFileDropList(); } catch (Exception) { return false; } }
+
+        // لصق ما نُسخ (أو قُصّ في المستكشف) داخل المجلد المحدد، بنوافذ ويندوز نفسها للتقدّم والتعارض
+        void PasteInto(string dest)
+        {
+            if (!CanPaste(dest)) { System.Media.SystemSounds.Beep.Play(); return; }
+            bool move = false;
+            try
+            {
+                var eff = Clipboard.GetData("Preferred DropEffect") as MemoryStream; // القصّ في المستكشف يضع «نقل» هنا
+                var b = new byte[4];
+                if (eff != null && eff.Read(b, 0, 4) == 4) move = (BitConverter.ToInt32(b, 0) & 2) != 0;
+                foreach (string src in Clipboard.GetFileDropList())
+                {
+                    string to = Path.Combine(dest, Path.GetFileName(src.TrimEnd('\\')));
+                    if (string.Equals(Path.GetFullPath(src).TrimEnd('\\'), Path.GetFullPath(to), StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (move) continue; // نقل الملف إلى مكانه نفسه: لا شيء
+                        to = CopyName(to, Directory.Exists(src)); // كما في المستكشف: «اسم - نسخة»
+                    }
+                    var ui = Microsoft.VisualBasic.FileIO.UIOption.AllDialogs;
+                    if (Directory.Exists(src)) { if (move) Microsoft.VisualBasic.FileIO.FileSystem.MoveDirectory(src, to, ui); else Microsoft.VisualBasic.FileIO.FileSystem.CopyDirectory(src, to, ui); }
+                    else if (File.Exists(src)) { if (move) Microsoft.VisualBasic.FileIO.FileSystem.MoveFile(src, to, ui); else Microsoft.VisualBasic.FileIO.FileSystem.CopyFile(src, to, ui); }
+                }
+                if (move) Clipboard.Clear(); // كما في المستكشف: ما قُصّ يُلصق مرة واحدة
+            }
+            catch (OperationCanceledException) { } // ضغط «إلغاء» في نافذة ويندوز
+            catch (Exception)
+            {
+                MessageBox.Show(this, L.T("err_paste"), L.T("title"), MessageBoxButtons.OK, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button1,
+                    Rtl ? MessageBoxOptions.RtlReading | MessageBoxOptions.RightAlign : 0);
+            }
+        }
+
         ContextMenuStrip ShowItemMenu(Point screen)
         {
             string p = SelectedPath();
@@ -1276,6 +1381,14 @@ namespace Findo
             bool dir = Directory.Exists(p);
             var m = NewMenu();
             m.Closed += delegate { BeginInvoke(new Action(m.Dispose)); };
+            var picked = rv.SelectedPaths();
+            if (picked.Count > 1) // عدة ملفات: ما يصلح لها معاً فقط
+            {
+                Item(m.Items, L.F("m_copyN", picked.Count), null, delegate { CopyFiles(picked); }).ShortcutKeyDisplayString = "Ctrl+C";
+                Item(m.Items, L.T("m_copyPaths"), null, delegate { Clipboard.SetText(string.Join(Environment.NewLine, picked)); });
+                m.Show(screen);
+                return m;
+            }
 
             var open = Item(m.Items, L.T("m_open"), Native.PathIcon(p), delegate { OpenSelected(false); });
             open.Font = Ui.Strong;
@@ -1305,7 +1418,8 @@ namespace Findo
             bool isFav = S.Favorites.Any(x => string.Equals(x, p, StringComparison.OrdinalIgnoreCase));
             Item(m.Items, L.T(isFav ? "m_unfav" : "m_fav"), null, delegate { ToggleFavorite(p); });
             m.Items.Add(new ToolStripSeparator());
-            Item(m.Items, L.T("m_copy"), null, delegate { var sc = new StringCollection(); sc.Add(p); Clipboard.SetFileDropList(sc); });
+            Item(m.Items, L.T("m_copy"), null, delegate { CopyFiles(new List<string> { p }); }).ShortcutKeyDisplayString = "Ctrl+C";
+            if (dir) Item(m.Items, L.T("m_paste"), null, delegate { PasteInto(p); }).Enabled = CanPaste(p);
             Item(m.Items, L.T("m_copyPath"), null, delegate { Clipboard.SetText(p); });
             m.Items.Add(new ToolStripSeparator());
             Item(m.Items, L.T("m_props"), null, delegate { Shell.Properties(Handle, p); });
@@ -1341,7 +1455,7 @@ namespace Findo
             Text = L.T("title");
             langChip.Text = L.T("langSwitch");
             UpdateTrayText();
-            refreshChip.Text = L.T(refreshing > 0 ? "refreshing" : refreshedFlash ? "refreshed" : "refresh");
+            UpdateRefreshUi();
             tips.SetToolTip(refreshChip, L.T("refreshTip"));
             UpdateUpdateUi();
             themeChip.Text = T.Dark ? L.T("lightMode") : L.T("darkMode");

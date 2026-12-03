@@ -19,6 +19,10 @@ namespace Findo
         readonly System.Windows.Forms.Timer anim = new System.Windows.Forms.Timer { Interval = 15 };
         double y, targetY;
         int sel = -1, hover = -1;
+        // التحديد المتعدد يُحفظ بالملف نفسه لا برقم السطر، فيبقى صحيحاً حين تتحدّث القائمة. sel هو الملف الحالي (المؤشّر)
+        readonly HashSet<Hit> picked = new HashSet<Hit>();
+        int anchor = -1; // بداية التحديد بـ Shift
+        bool clickPending; // نقرة على ملف ضمن تحديد متعدد: لا نلغي البقية إلا إن لم يبدأ سحب
         bool syncing;
         const int HeaderH = 32, RowH = 38, Pad = 10;
 
@@ -91,11 +95,11 @@ namespace Findo
             if (keep)
             {
                 // التحديث المباشر لا يُزيل التحديد ولا بطاقة المسار: نبحث عن الملف نفسه في القائمة الجديدة
-                sel = Follow(old, oldSel);
+                sel = Follow(old, oldSel); anchor = Follow(old, anchor);
                 hover = ClientRectangle.Contains(PointToClient(MousePosition)) ? HitTest(lastMouse) : -1;
                 if (hover < 0 || oldHover < 0 || oldHover >= old.Count || !Same(items[hover], old[oldHover])) HideTip();
             }
-            else { hover = -1; HideTip(); sel = -1; y = targetY = 0; anim.Stop(); }
+            else { hover = -1; HideTip(); sel = anchor = -1; picked.Clear(); y = targetY = 0; anim.Stop(); }
             UpdateBar(); Invalidate();
         }
 
@@ -146,7 +150,31 @@ namespace Findo
         public int SelectedIndex
         {
             get { return sel; }
-            set { sel = Math.Max(-1, Math.Min(items.Count - 1, value)); if (sel >= 0) EnsureVisible(sel, false); Invalidate(); }
+            set { Single(Math.Max(-1, Math.Min(items.Count - 1, value))); if (sel >= 0) EnsureVisible(sel, false); Invalidate(); }
+        }
+
+        bool IsPicked(int i) { return picked.Contains(items[i]); }
+        void Single(int i) { picked.Clear(); sel = anchor = i; if (i >= 0) picked.Add(items[i]); }
+        void Range(int to, bool add)
+        {
+            if (!add) picked.Clear();
+            int a = anchor < 0 ? to : anchor;
+            for (int k = Math.Min(a, to); k <= Math.Max(a, to); k++) picked.Add(items[k]);
+            sel = to;
+        }
+        public void SelectAll()
+        {
+            foreach (var h in items) picked.Add(h);
+            if (sel < 0 && items.Count > 0) sel = anchor = 0;
+            Invalidate();
+        }
+        // المسارات المحددة بترتيب القائمة (ما حُذف أو تغيّر رقمه بعد قراءة جديدة لا يُحسب)
+        public List<string> SelectedPaths()
+        {
+            var list = new List<string>();
+            if (picked.Count == 0) return list;
+            foreach (var h in items) if (h.Valid && h.D.Names[h.I] != null && picked.Contains(h)) list.Add(h.D.FullPath(h.I));
+            return list;
         }
 
         // ---------- الهندسة ----------
@@ -264,13 +292,20 @@ namespace Findo
             if (Math.Abs(e.X - dragFrom.X) < ds.Width && Math.Abs(e.Y - dragFrom.Y) < ds.Height) return;
             int i = dragItem; dragItem = -1;
             if (i >= items.Count || !items[i].Valid) return;
-            string p = items[i].D.FullPath(items[i].I);
-            HideTip();
-            var data = new DataObject(DataFormats.FileDrop, new[] { p });
+            // الملف المسحوب ضمن التحديد: تُسحب كل الملفات المحددة معاً
+            var paths = IsPicked(i) ? SelectedPaths() : new List<string> { items[i].D.FullPath(items[i].I) };
+            if (paths.Count == 0) return;
+            HideTip(); clickPending = false;
+            var data = new DataObject(DataFormats.FileDrop, paths.ToArray());
             DoDragDrop(data, DragDropEffects.Copy | DragDropEffects.Move | DragDropEffects.Link);
         }
 
-        protected override void OnMouseUp(MouseEventArgs e) { dragItem = -1; base.OnMouseUp(e); }
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            if (clickPending && e.Button == MouseButtons.Left && sel >= 0) { Single(sel); Invalidate(); }
+            clickPending = false; dragItem = -1;
+            base.OnMouseUp(e);
+        }
 
         protected override void OnMouseMove(MouseEventArgs e)
         {
@@ -300,8 +335,15 @@ namespace Findo
                 return;
             }
             int h = HitTest(e.Location);
-            if (h >= 0 || e.Button == MouseButtons.Left) { sel = h; Invalidate(); }
-            if (e.Button == MouseButtons.Left) { dragItem = h; dragFrom = e.Location; }
+            bool left = e.Button == MouseButtons.Left, ctrl = (ModifierKeys & Keys.Control) != 0, shift = (ModifierKeys & Keys.Shift) != 0;
+            clickPending = false;
+            if (h < 0) { if (left && !ctrl) Single(-1); } // نقرة في الفراغ تلغي التحديد، والأيمن لا يغيّره
+            else if (left && shift) Range(h, ctrl);
+            else if (left && ctrl) { if (!picked.Remove(items[h])) picked.Add(items[h]); sel = anchor = h; }
+            else if (IsPicked(h)) { sel = h; clickPending = left; } // يبقى التحديد للسحب أو لقائمة الزر الأيمن
+            else Single(h);
+            Invalidate();
+            if (left) { dragItem = h; dragFrom = e.Location; }
             base.OnMouseDown(e);
         }
 
@@ -323,6 +365,7 @@ namespace Findo
 
         protected override void OnKeyDown(KeyEventArgs e)
         {
+            if (e.KeyCode == Keys.A && e.Control && !e.Alt) { SelectAll(); e.Handled = true; return; }
             if (items.Count == 0) { base.OnKeyDown(e); return; }
             int cols = 1, tw, th = RowH;
             if (Grid) TileMetrics(out cols, out tw, out th);
@@ -341,7 +384,9 @@ namespace Findo
                 case Keys.Enter: if (sel >= 0 && OpenItem != null) OpenItem(sel); e.Handled = true; return;
                 default: base.OnKeyDown(e); return;
             }
-            SelectedIndex = Math.Max(0, Math.Min(items.Count - 1, s));
+            s = Math.Max(0, Math.Min(items.Count - 1, s));
+            if (e.Shift) { Range(s, false); EnsureVisible(s, false); Invalidate(); } // Shift مع الأسهم يمدّ التحديد
+            else SelectedIndex = s;
             e.Handled = true;
         }
 
@@ -368,15 +413,16 @@ namespace Findo
                 for (int i = first; i <= last; i++)
                 {
                     var r = ItemRect(i);
-                    if (i == sel || i == hover)
-                        using (var b = new SolidBrush(i == sel ? selFill : T.Hover)) g.FillRectangle(b, r);
+                    bool on = IsPicked(i);
+                    if (on || i == hover)
+                        using (var b = new SolidBrush(on ? selFill : T.Hover)) g.FillRectangle(b, r);
                     if (i == sel && Focused)
                         using (var b = new SolidBrush(T.Accent)) g.FillRectangle(b, r.X, r.Y, 3, r.Height);
                     var h = items[i];
                     if (!h.Valid || h.D.Names[h.I] == null) continue; // حُذف والبحث الجديد في الطريق
                     var img = ImageFor(h, 24, wanted);
                     if (img != null) g.DrawImage(img, 14 + (24 - img.Width) / 2, r.Y + (RowH - img.Height) / 2, img.Width, img.Height);
-                    Color sub = i == sel ? T.Text : T.Muted;
+                    Color sub = on ? T.Text : T.Muted;
                     string nm = h.D.Names[h.I];
                     HighlightMatches(g, nm, 48, r.Y, nameW - 56, T);
                     TextRenderer.DrawText(g, nm, Ui.Body, new Rectangle(48, r.Y, nameW - 56, RowH), T.Text, left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
@@ -411,10 +457,11 @@ namespace Findo
                         if (i >= n) break;
                         var r = ItemRect(i);
                         var box = new Rectangle(r.X + 4, r.Y + 4, r.Width - 8, r.Height - 8);
-                        if (i == sel || i == hover)
+                        bool on = IsPicked(i);
+                        if (on || i == hover)
                             using (var path = Ui.Round(box, 10))
                             {
-                                using (var b = new SolidBrush(i == sel ? selFill : T.Hover)) g.FillPath(b, path);
+                                using (var b = new SolidBrush(on ? selFill : T.Hover)) g.FillPath(b, path);
                                 if (i == sel && Focused) using (var p = new Pen(T.Accent, 2)) g.DrawPath(p, path);
                             }
                         var h = items[i];

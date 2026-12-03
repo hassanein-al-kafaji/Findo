@@ -561,9 +561,13 @@ namespace Findo
         }
     }
 
-    struct Hit
+    struct Hit : IEquatable<Hit>
     {
         public DriveIndex D; public int I, Gen;
+        // للتحديد المتعدد (HashSet): مقارنة سريعة بدل المقارنة العامة البطيئة للـ struct
+        public bool Equals(Hit o) { return D == o.D && I == o.I && Gen == o.Gen; }
+        public override bool Equals(object o) { return o is Hit && Equals((Hit)o); }
+        public override int GetHashCode() { return (System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(D) * 397 ^ I) * 31 + Gen; }
         public Hit(DriveIndex d, int i, int gen) { D = d; I = i; Gen = gen; }
         // بعد قراءة كاملة جديدة تتغيّر الأرقام: النتيجة القديمة لا تُرسم حتى يصل البحث الجديد
         public bool Valid { get { return Gen == D.Gen; } }

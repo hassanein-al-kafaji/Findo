@@ -1,7 +1,7 @@
 @echo off
 rem Build with the C# compiler that ships with Windows - nothing to install
 cd /d "%~dp0"
-set CSC="%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /target:winexe /optimize+ /win32manifest:app.manifest /win32icon:app.ico /r:System.Windows.Forms.dll /r:System.Drawing.dll
+set CSC="%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /target:winexe /optimize+ /win32manifest:app.manifest /win32icon:app.ico /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:Microsoft.VisualBasic.dll
 %CSC% /out:Findo.exe *.cs
 if errorlevel 1 (echo BUILD FAILED & exit /b 1)
 echo Built: Findo.exe

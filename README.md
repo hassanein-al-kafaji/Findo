@@ -14,10 +14,11 @@ Instant file search by name for Windows, with a simple Arabic and English interf
 
 - نتائج فورية أثناء الكتابة، ولو بأكثر من كلمة وبأي ترتيب.
 - البحث في قرص واحد أو عدة أقراص أو كل الأقراص، أو داخل مجلد.
-- فلاتر حسب النوع (صور، صوت، فيديو، مستندات...)، وصيغ خاصة تضيفها بنفسك، وفلتر للحجم. اختر أكثر من نوع معاً (مثلاً صور + فيديو) بالضغط عليها.
+- فلاتر حسب النوع (صور، صوت، فيديو، مستندات...)، وصيغ خاصة تضيفها بنفسك، وفلتر للحجم. ولاختيار أكثر من نوع معاً (مثلاً صور + فيديو) اضغط Ctrl مع النقر.
 - المفضّلة، وآخر الملفات المفتوحة، والبحث عن الملفات المكرّرة.
 - تتبّع تغييرات الملفات مباشرة، وفتح سريع من الفهرس المحفوظ.
 - عرض قائمة أو أيقونات بصور مصغّرة، مع تلوين الكلمة المطابقة.
+- تحديد عدة ملفات بـ Ctrl أو Shift، وتحديد الكل بـ Ctrl+A، ثم نسخها بـ Ctrl+C أو سحبها معاً، ولصق ما نسخته داخل مجلد بـ Ctrl+V.
 - سحب الملفات إلى أي برنامج، وقائمة الزر الأيمن الكاملة.
 - يعمل بجانب الساعة، ويفتح من أي مكان بالاختصار Ctrl+Alt+F.
 - وضع فاتح ومظلم.
@@ -52,10 +53,11 @@ build.cmd
 
 - Results as you type, with several words in any order.
 - Search one drive, several, all drives, or inside a folder.
-- Filters by type, your own custom extensions, and a size filter. Pick several types at once (e.g. images + video) by clicking them.
+- Filters by type, your own custom extensions, and a size filter. Ctrl+click to pick several types at once (e.g. images + video).
 - Favorites, recently opened files, and duplicate finder.
 - Live tracking of file changes and instant start from the saved index.
 - List or icon view with real thumbnails and highlighted matches.
+- Select several files with Ctrl or Shift, or all with Ctrl+A, then copy them with Ctrl+C or drag them together; paste into a folder with Ctrl+V.
 - Drag files out to any app, full right-click menu.
 - Runs by the clock; open it from anywhere with Ctrl+Alt+F.
 - Light and dark themes.
