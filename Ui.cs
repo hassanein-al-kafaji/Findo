@@ -938,15 +938,25 @@ namespace Findo
 
         Chip FilterChip(string key, string text, Color dot, Color fill)
         {
-            var c = new Chip(text, Ui.Strong) { Tag = key, Dot = dot, Fill = fill, Selected = S.Filter == key };
+            var c = new Chip(text, Ui.Strong) { Tag = key, Dot = dot, Fill = fill, Selected = HasFilter(S.Filter, key) };
             c.Click += delegate
             {
-                S.Filter = key;
-                foreach (Control o in whatRow.Controls) { var oc = o as Chip; if (oc != null && oc.Tag is string) oc.Selected = (string)oc.Tag == key; }
+                S.Filter = ToggleFilter(S.Filter, key);
+                foreach (Control o in whatRow.Controls) { var oc = o as Chip; if (oc != null && oc.Tag is string) oc.Selected = HasFilter(S.Filter, (string)oc.Tag); }
                 RunSearch();
             };
             return c;
         }
+
+        // عدة أنواع معاً: المفاتيح مفصولة بـ ; (الصيغ الخاصة فيها فواصل). «الكل» و«المجلدات» تُختار وحدها
+        public static string ToggleFilter(string cur, string key)
+        {
+            if (key == "all" || key == "folders") return key;
+            var set = cur.Split(';').Where(k => k != "all" && k != "folders" && k != "").ToList();
+            if (!set.Remove(key)) set.Add(key);
+            return set.Count == 0 ? "all" : string.Join(";", set);
+        }
+        static bool HasFilter(string cur, string key) { return cur.Split(';').Contains(key); }
 
         // ---------- قوائم: المفضّلة، الأخيرة، المكررة، الحجم ----------
         static readonly long[] SizeSteps = { 0, 1L << 20, 10L << 20, 100L << 20, 1L << 30 };
@@ -1003,7 +1013,7 @@ namespace Findo
             using (var dlg = new ConfirmDialog(L.T("del_title"), L.F("del_head", name), L.T("del_body"), L.T("del_ok")))
                 if (dlg.ShowDialog(this) != DialogResult.OK) return;
             S.CustomExts.Remove(key.Substring(2));
-            if (S.Filter == key) S.Filter = "all";
+            if (HasFilter(S.Filter, key)) S.Filter = ToggleFilter(S.Filter, key);
             BuildWhatRow(); RunSearch();
         }
 
@@ -1026,14 +1036,18 @@ namespace Findo
             string query = search.Text;
             string[] exts = null; bool foldersOnly = false;
             if (S.Filter == "folders") foldersOnly = true;
-            else if (S.Filter.StartsWith("c:")) exts = Searcher.ParseExts(S.Filter.Substring(2));
-            else
+            else if (S.Filter != "all")
             {
-                var cat = Cats.FirstOrDefault(x => x.Key == S.Filter);
-                if (cat == null) S.Filter = "all";
-                else if (cat.Exts.Length > 0) exts = Searcher.ParseExts(cat.Exts);
+                var all = new List<string>();
+                foreach (var k in S.Filter.Split(';'))
+                {
+                    if (k.StartsWith("c:")) { all.AddRange(Searcher.ParseExts(k.Substring(2))); continue; }
+                    var cat = Cats.FirstOrDefault(x => x.Key == k);
+                    if (cat != null) all.AddRange(Searcher.ParseExts(cat.Exts));
+                }
+                if (all.Count == 0) S.Filter = "all"; // مفتاح قديم لم يعد موجوداً
+                else exts = all.Distinct().Select(x => "." + x).ToArray();
             }
-            if (exts != null) exts = exts.Select(x => "." + x).ToArray();
             string sortKey = S.Sort; bool sortDesc = S.SortDesc;
 
             string folder = S.Folder;
@@ -1381,9 +1395,9 @@ namespace Findo
             // هنا لا في البناء: BeginInvoke قبل وجود النافذة يُسقط البرنامج. وهذا يعمل أيضاً عند البدء مخفياً بجانب الساعة
             if (ShotPath == null && Updater.Repo != "" && !updateTimer.Enabled) { updateTimer.Start(); CheckUpdate(); }
             if (ShotPath != null && ShotAction != "hotkey") return;
-            // Ctrl+Space، وإن كان مأخوذاً من برنامج آخر فـ Ctrl+Alt+Space
-            const uint CTRL = 0x2, ALT = 0x1, NOREPEAT = 0x4000, SPACE = 0x20;
-            if (Native.RegisterHotKey(Handle, 1, CTRL | NOREPEAT, SPACE)) hotkeyText = "Ctrl+Space";
+            // Ctrl+Alt+F (F = Findo). لا Ctrl+Space: في ويندوز 11 تبدّل لغة الكتابة. وإن كان مأخوذاً فـ Ctrl+Alt+Space
+            const uint CTRL = 0x2, ALT = 0x1, NOREPEAT = 0x4000, SPACE = 0x20, F = 0x46;
+            if (Native.RegisterHotKey(Handle, 1, CTRL | ALT | NOREPEAT, F)) hotkeyText = "Ctrl+Alt+F";
             else if (Native.RegisterHotKey(Handle, 1, CTRL | ALT | NOREPEAT, SPACE)) hotkeyText = "Ctrl+Alt+Space";
         }
     }

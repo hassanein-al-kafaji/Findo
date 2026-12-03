@@ -256,7 +256,7 @@ namespace Findo
             Place(new Badge(T), 22);
             Txt(X("تم تثبيت فايندو", "Findo is installed"), new Font("Segoe UI Semibold", 17f), T.Text, 12);
             Txt(desk ? X("تجده في قائمة ابدأ وعلى سطح المكتب.", "You'll find it in the Start menu and on your desktop.") : X("تجده في قائمة ابدأ.", "You'll find it in the Start menu."), Ui.Body, T.Muted, 6);
-            Txt(X("وفي أي وقت: اضغط Ctrl+Space ليظهر فايندو وابدأ الكتابة.", "Anytime: press Ctrl+Space to bring up Findo and start typing."), Ui.Body, T.Muted, 26);
+            Txt(X("وفي أي وقت: اضغط Ctrl+Alt+F ليظهر فايندو وابدأ الكتابة.", "Anytime: press Ctrl+Alt+F to bring up Findo and start typing."), Ui.Body, T.Muted, 26);
             var l = new CheckRow(X("تشغيل فايندو الآن", "Launch Findo now"), launch, CW);
             l.Changed += delegate { launch = l.Checked; };
             Place(l, 0);

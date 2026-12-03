@@ -13,7 +13,7 @@ using System.Windows.Forms;
 using Microsoft.Win32.SafeHandles;
 
 // رقم الإصدار: ارفعه قبل نشر كل إصدار جديد على GitHub (والوسم v1.0.1 مثلاً يطابقه)
-[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.1.0.0")]
 
 namespace Findo
 {
@@ -337,6 +337,8 @@ namespace Findo
                 // المفضّلة والأخيرة من المسارات، والمكررة
                 var favs = new List<string> { Path.Combine(dir, "a10.txt"), Path.Combine(dir, "gone.txt"), Path.Combine(dir, "Music", "song.mp3") };
                 check("paths keep order", names2(Searcher.FromPaths(all, favs, "", null, false, 0)) == "a10.txt,song.mp3");
+                check("multi filter", MainForm.ToggleFilter("all", "image") == "image" && MainForm.ToggleFilter("image", "c:dwg,dxf") == "image;c:dwg,dxf"
+                    && MainForm.ToggleFilter("image;video", "image") == "video" && MainForm.ToggleFilter("video", "video") == "all" && MainForm.ToggleFilter("image;video", "folders") == "folders");
                 check("paths filtered", names2(Searcher.FromPaths(all, favs, "song", new[] { ".mp3" }, false, 0)) == "song.mp3");
                 File.WriteAllText(Path.Combine(dir, "Music", "notes.txt"), "y"); // نفس اسم وحجم notes.txt في الجذر
                 d.Build(false);
